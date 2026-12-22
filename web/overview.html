@@ -107,7 +107,7 @@ dialog{background:var(--paper);color:var(--ink);padding:24px;max-width:min(470px
 <p class="footer"><svg class="i" aria-hidden="true"><use href="#lock"/></svg><span id="footnote">示例数据仅用于预览，不连接 Telegram。</span></p>
 <div id="announce" class="sr" role="status" aria-live="polite"></div>
 </main>
-<dialog id="import-box" aria-labelledby="import-title"><form id="open-file"><div class="line"><h2 id="import-title">导入每日汇总</h2><button class="icon" type="button" data-close aria-label="关闭导入"><svg class="i" aria-hidden="true"><use href="#close"/></svg></button></div><p>仅在当前页面读取 JSON，不上传或保存。请使用连续日期的汇总数字，不要导入聊天记录或账号配置。</p><button type="button" id="template" class="text-btn"><svg class="i" aria-hidden="true"><use href="#download"/></svg>下载 JSON 模板</button><label for="file" class="help-label">汇总文件（最多 366 天、256 KB）</label><input id="file" type="file" accept=".json,application/json" required aria-describedby="format error"><p id="format"><code>date</code> 为 YYYY-MM-DD，<code>text</code>、<code>image</code>、<code>file</code>、<code>other</code> 为文字、图片、文件和其他消息的非负整数条数。没有消息的日期请填 0。</p><p class="error" role="alert" id="error" hidden></p><div class="line"><button class="action" type="button" data-close>取消</button><button class="action primary" id="submit">查看汇总</button></div></form></dialog>
+<dialog id="import-box" aria-labelledby="import-title"><form id="open-file"><div class="line"><h2 id="import-title">导入每日汇总</h2><button class="icon" type="button" data-close aria-label="关闭导入"><svg class="i" aria-hidden="true"><use href="#close"/></svg></button></div><p>仅在当前页面读取 JSON，不上传或保存。请使用连续日期的汇总数字，不要导入聊天记录或账号配置。</p><button type="button" id="template" class="text-btn"><svg class="i" aria-hidden="true"><use href="#download"/></svg>下载 JSON 模板</button><label for="file" class="help-label">汇总文件（最多 366 天、256 KB）</label><input id="file" name="summary" type="file" accept=".json,application/json" autocomplete="off" required aria-describedby="format error"><p id="format"><code>date</code> 为 YYYY-MM-DD，<code>text</code>、<code>image</code>、<code>file</code>、<code>other</code> 为文字、图片、文件和其他消息的非负整数条数。没有消息的日期请填 0。</p><p class="error" role="alert" id="error" hidden></p><div class="line"><button class="action" type="button" data-close>取消</button><button class="action primary" id="submit">查看汇总</button></div></form></dialog>
 <dialog id="help-box" aria-labelledby="help-title"><div class="line"><h2 id="help-title">使用说明</h2><button class="icon" data-close aria-label="关闭说明"><svg class="i" aria-hidden="true"><use href="#close"/></svg></button></div><p><b>数据来源：</b>初次打开显示示例。点“导入汇总”下载模板并填写每日数量，刷新页面即恢复示例。</p><p><b>统计周期：</b>从数据最后一天往前计数，不足时按实际天数计算。对比上一段等长周期；没有完整对照或基数为零时不计算涨跌幅。单日峰值并列时取最近一天。</p><p><b>查看趋势：</b>点击消息类型切换趋势，再点一次恢复全部。可用方向键逐日浏览。在“每日明细”查看或导出全部导入日期。</p><p><b>本地检查：</b>只有本机预览服务能检查目录，只返回数量。页面不读取聊天原文，不连接 Telegram 或 AI 服务。</p><button class="action primary" data-close>知道了</button></dialog>
 <script>
 'use strict';
@@ -152,10 +152,9 @@ function withTotals(rows){
  const history=rows.map(row=>({...row,total:sumExact(fields.map(k=>row[k]))}));
  return history.map((row,i)=>({...row,change:i&&history[i-1].total?Number((row.total-history[i-1].total)*1000000n/history[i-1].total)/10000:null}));
 }
-let data=withTotals(demoRows),isDemo=true,section='overview',days=7,chartType='line',category=-1,mobileSort='date';
+let data=withTotals(demoRows),isDemo=true,section='overview',days=7,chartType='line',category=-1;
 let sort='date',descending=true,page=0,shown=[],trendRows=[],points=[],focusDay=0;
-const mobileSortButton={};
-function rate(v){if(v===null)return '—';const rounded=Math.round(v*10)/10;return (rounded>0?'+':'')+fmt(rounded)+'%'}
+function rate(v){if(v===null)return '—';const rounded=Math.round(v*10)/10||0;return (rounded>0?'+':'')+fmt(rounded)+'%'}
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function svg(parent,tag,attrs,text){
  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -168,7 +167,7 @@ function selectButton(group,key,val){for(const b of $(group).children)b.setAttri
 function summary(){
  const n=trendRows.length,total=sumExact(trendRows.map(r=>r.total));
  const previous=data.slice(-2*n,-n),base=sumExact(previous.map(r=>r.total));
- const peak=trendRows.reduce((a,b)=>a.total>=b.total?a:b);
+ const peak=trendRows.reduce((a,b)=>a.total>b.total?a:b);
  $('total').textContent=formatExact(total);$('average').textContent=formatExact((total*100n+BigInt(n)*50n)/(BigInt(n)*100n));$('peak-value').textContent=formatExact(peak.total);
  document.querySelector('.banner').classList.toggle('wide',total>9999999n);
  $('compare').replaceChildren();
@@ -266,21 +265,21 @@ $('plot').addEventListener('keydown',e=>{const target={Home:0,End:points.length-
 new ResizeObserver(draw).observe($('plot'));
 const mobileSortControl=node('button','', '排序：日期');
 const cols=['date','total',...fields,'change'],colNames=['日期','消息总量',...captions,'日环比'];
-const compact=ms=>window.matchMedia('(max-width: 680px)').matches;
 cols.forEach((key,i)=>{
  const th=node('th',fields.includes(key)?'detail-column':'');th.scope='col';
  const b=node('button','',colNames[i]);icon(b,'sort');b.addEventListener('click',()=>{descending=sort===key?!descending:true;sort=key;page=0;renderTable();syncUrl()});th.append(b);$('columns').append(th);
 });
 function renderTable(){
  shown=(section==='daily'?data:trendRows).slice().sort((a,b)=>{
-  if(a[sort]===null||b[sort]===null)return Number(a[sort]===null)-Number(b[sort]===null);
-  const v=sort==='date'?a.date.localeCompare(b.date):a[sort]<b[sort]?-1:a[sort]>b[sort]?1:0;return (descending?-v:v)||b.date.localeCompare(a.date);
+  const aNull=a[sort]===null,bNull=b[sort]===null;
+  if(aNull!==bNull)return aNull?1:-1;
+  const v=aNull?0:sort==='date'?a.date.localeCompare(b.date):a[sort]<b[sort]?-1:a[sort]>b[sort]?1:0;
+  return (descending?-v:v)||b.date.localeCompare(a.date);
  });
  const totalPages=Math.ceil(shown.length/pageSize);page=Math.min(page,totalPages-1);
  $('rows-count').textContent=`共 ${shown.length} 天`;
  for(const [i,th] of [...$('columns').children].entries()){
   const on=cols[i]===sort;
-  th.hidden=compact()&&fields.includes(cols[i]);
   if(on)th.setAttribute('aria-sort',descending?'descending':'ascending');else th.removeAttribute('aria-sort');
   th.querySelector('use').setAttribute('href',on?(descending?'#desc':'#asc'):'#sort');
  }
@@ -332,7 +331,7 @@ function navigate(){
  const [path,q]=location.hash.slice(1).split('?');if(path==='main')return;
  const previous=section;section=['daily','privacy'].includes(path)?path:'overview';const params=new URLSearchParams(q);
  days=rangeOptions.includes(+params.get('days'))?+params.get('days'):7;category=fields.indexOf(params.get('type'));chartType=params.get('chart')==='bar'?'bar':'line';
- sort=cols.includes(params.get('sort'))?params.get('sort'):'date';descending=params.get('order')!=='asc';page=Math.max(0,parseInt(params.get('page'),10)-1||0);mobileSort=sort;
+ sort=cols.includes(params.get('sort'))?params.get('sort'):'date';descending=params.get('order')!=='asc';page=Math.max(0,parseInt(params.get('page'),10)-1||0);
  render();window.scrollTo({top:0,left:0,behavior:'instant'});
  if(previous!==section)$('main').focus({preventScroll:true});
 }
@@ -343,7 +342,7 @@ $('reset').onclick=()=>{category=-1;summary();draw();syncUrl();$('key').firstChi
 for(const id of ['prev','next'])$(id).onclick=()=>{page+=id==='prev'?-1:1;renderTable();syncUrl();$('announce').textContent=$('paging').textContent};
 function download(text,type,name){const a=node('a');const url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
 $('export').addEventListener('click',()=>{
- const records=shown.map(row=>[row.date,String(row.total),...fields.map(k=>String(row[k])),row.change===null?'':row.change.toFixed(1)+'%']);
+ const records=shown.map(row=>[row.date,String(row.total),...fields.map(k=>String(row[k])),row.change===null?'':((Math.round(row.change*10)/10)||0).toFixed(1)+'%']);
  download('\uFEFF'+[colNames,...records].map(cols=>cols.join(',')).join('\r\n'),'text/csv;charset=utf-8',(isDemo?'示例':'汇总')+'-'+shown.length+'天.csv');
 });
 $('template').onclick=()=>download(JSON.stringify(demoRows.slice(-7),null,2),'application/json','每日汇总模板.json');
@@ -382,7 +381,7 @@ let requestId=0;
 async function check(){
  const id=++requestId;const state=$('check-state'),message=$('check-text');
  $('inventory').replaceChildren();$('inventory').hidden=true;
- if(location.protocol==='file:'||!['localhost','127.0.0.1'].includes(location.hostname)){
+ if(location.protocol==='file:'||!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   state.textContent='当前为离线预览';message.textContent='未连接本机检查服务。请在本机预览服务中打开此页面，或继续使用离线统计。';$('refresh').disabled=true;$('refresh').title='离线预览无法连接本机检查服务';return;
  }
  state.textContent='正在检查目录…';message.textContent='仅统计文件数量。';$('refresh').disabled=true;$('refresh').title='';
