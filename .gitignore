@@ -1,0 +1,29 @@
+# Python and local tools
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.coverage
+.pytest_cache/
+.DS_Store
+.idea/
+.vscode/
+
+# Never commit private data, exports or runtime state
+.env
+.env.*
+*.session*
+*.json
+*.jsonl
+*.csv
+*.sqlite*
+*.db*
+*.log
+logs/
+*.tmp
+*.bak
+*.pem
+*.key
+*.zip
+*.tar*
+legacy/

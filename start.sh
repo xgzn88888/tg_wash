@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# 默认入口：本机只读概览，不载入旧版控制器、账号或消息引擎。
+# 用法：./start.sh 或 PORT=9000 ./start.sh
+set -euo pipefail
+cd "$(dirname "$0")"
+export PORT="${PORT:-8080}"
+if [[ ! $PORT =~ ^[1-9][0-9]{0,4}$ ]] || (( PORT > 65535 )); then
+  echo '[tg_wash] PORT 必须是 1 至 65535 的十进制整数。' >&2
+  exit 2
+fi
+if [ ! -x .venv/bin/python ]; then
+  python3 -m venv .venv
+fi
+if ! .venv/bin/python -c 'import fastapi, uvicorn' 2>/dev/null; then
+  .venv/bin/python -m pip install -r requirements-preview.txt
+fi
+echo "[tg_wash] 本机只读概览: http://127.0.0.1:${PORT}"
+exec .venv/bin/python preview.py
