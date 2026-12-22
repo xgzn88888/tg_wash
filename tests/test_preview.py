@@ -153,6 +153,13 @@ class PreviewTests(unittest.IsolatedAsyncioTestCase):
         logs.mkdir()
         (logs / 'link').symlink_to(target)
         self.assertIsNone(preview.inventory(self.root)['logs'])
+        (self.root / 'config.json').touch()
+        (self.root / 'link.session').unlink()
+        (logs / 'link').unlink()
+        with patch.object(preview, '_log_count', side_effect=OSError('denied')):
+            self.assertEqual(preview.inventory(self.root), {
+                **dict.fromkeys(preview.GROUPS, 0), 'settings': 1, 'logs': None,
+            })
         alias = self.root.parent / 'alias'
         alias.symlink_to(outside, target_is_directory=True)
         self.assertEqual(preview.inventory(alias), dict.fromkeys(preview.GROUPS))

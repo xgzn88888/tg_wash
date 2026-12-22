@@ -113,7 +113,10 @@ def _log_count(root_fd):
     try:
         with _directory('logs', root_fd) as fd, os.scandir(fd) as entries:
             for entry in entries:
-                if not entry.is_file(follow_symlinks=False):
+                try:
+                    if not entry.is_file(follow_symlinks=False):
+                        return None
+                except OSError:
                     return None
                 count += 1
     except FileNotFoundError:
@@ -140,7 +143,10 @@ def inventory(root):
                             counts[key] = None
                     except OSError:
                         counts[key] = None
-            counts['logs'] = _log_count(root_fd)
+            try:
+                counts['logs'] = _log_count(root_fd)
+            except OSError:
+                counts['logs'] = None
     except OSError:
         return dict.fromkeys(GROUPS, None)
     return counts
