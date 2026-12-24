@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    {
+      "id": "acc1",
+      "phone": "YOUR_PHONE",
+      "api_id": null,
+      "api_hash": "",
+      "session_name": "acc1",
+      "enabled": true,
+      "persona": "",
+      "proxy": null,
+      "role": "normal"
+    }
+  ]
+}

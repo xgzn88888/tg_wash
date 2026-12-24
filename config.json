@@ -1,0 +1,168 @@
+{
+  "_comment": "已去敏配置：把 YOUR_API_KEY、YOUR_API_BASE、YOUR_GROUP_CHAT 换成真实值后再使用。",
+  "min_interval_sec": 20,
+  "max_interval_sec": 90,
+  "typing_simulate": true,
+  "typing_cps": 4.5,
+  "max_per_hour": 40,
+  "quiet_hours": [
+    5,
+    16
+  ],
+  "pool_file": "pools.json",
+  "state_file": "state.json",
+  "banned_words": [
+    "AI",
+    "机器人",
+    "自动回复",
+    "人工智能",
+    "语言模型",
+    "助手",
+    "作为AI",
+    "我是AI",
+    "模型生成",
+    "ChatGPT",
+    "GPT"
+  ],
+  "ai": {
+    "enabled": true,
+    "base_url": "https://YOUR_API_BASE/v1",
+    "api_key": "YOUR_API_KEY",
+    "model": "deepseek-v4.1-flash-1214",
+    "temperature": 0.9,
+    "max_tokens": 60,
+    "pool_first": false,
+    "ai_ratio": 0.4,
+    "context_messages": 8,
+    "timeout_sec": 20,
+    "persona": "普通群友，口语化，简短自然，不暴露机器人身份",
+    "persist_pool": true,
+    "extra_banned_words": [
+      "作为AI",
+      "我是机器人",
+      "我是人工智能",
+      "自动回复",
+      "AI生成",
+      "模型回复"
+    ],
+    "style_examples": []
+  },
+  "hype": {
+    "chain_min": 2,
+    "chain_max": 4,
+    "min_accounts": 2
+  },
+  "tasks": [
+    {
+      "id": "212",
+      "chat": "YOUR_GROUP_CHAT",
+      "mode": "staff",
+      "types": [],
+      "accounts": [
+        "acc1"
+      ],
+      "weight": 1,
+      "enabled": false,
+      "staff": {
+        "withdraw_total_min": 400,
+        "withdraw_total_max": 500,
+        "employee_total_min": 30,
+        "employee_total_max": 90,
+        "employee_every_min": 3,
+        "employee_every_max": 5,
+        "withdraw_amount_min": 10,
+        "withdraw_amount_max": 100,
+        "intern_amount": 16,
+        "deposit_amount": 180,
+        "delay_min_sec": 10,
+        "delay_max_sec": 120,
+        "languages": [
+          "ar"
+        ],
+        "withdraw_delay_min_sec": 10,
+        "withdraw_delay_max_sec": 30,
+        "intern_delay_min_sec": 30,
+        "intern_delay_max_sec": 60,
+        "employee_delay_min_sec": 300,
+        "employee_delay_max_sec": 400
+      }
+    },
+    {
+      "id": "222",
+      "chat": "YOUR_GROUP_CHAT",
+      "mode": "staff",
+      "types": [],
+      "accounts": [
+        "acc1"
+      ],
+      "weight": 1.0,
+      "enabled": false,
+      "staff": {
+        "withdraw_total_min": 400,
+        "withdraw_total_max": 500,
+        "employee_total_min": 30,
+        "employee_total_max": 90,
+        "employee_every_min": 3,
+        "employee_every_max": 5,
+        "withdraw_amount_min": 10.0,
+        "withdraw_amount_max": 100.0,
+        "intern_amount": 16.0,
+        "deposit_amount": 180.0,
+        "delay_min_sec": 10.0,
+        "delay_max_sec": 120.0,
+        "withdraw_delay_min_sec": 10.0,
+        "withdraw_delay_max_sec": 30.0,
+        "intern_delay_min_sec": 30.0,
+        "intern_delay_max_sec": 60.0,
+        "employee_delay_min_sec": 300.0,
+        "employee_delay_max_sec": 400.0,
+        "languages": [
+          "ar"
+        ]
+      }
+    }
+  ],
+  "activity_curve": [
+    {
+      "start": 0,
+      "end": 7,
+      "weight": 0.2
+    },
+    {
+      "start": 7,
+      "end": 9,
+      "weight": 0.5
+    },
+    {
+      "start": 9,
+      "end": 12,
+      "weight": 1
+    },
+    {
+      "start": 12,
+      "end": 14,
+      "weight": 0.8
+    },
+    {
+      "start": 14,
+      "end": 18,
+      "weight": 1
+    },
+    {
+      "start": 20,
+      "end": 23,
+      "weight": 0.6
+    }
+  ],
+  "style_learning": {
+    "enabled": true,
+    "chats": [],
+    "limit": 100,
+    "sample": 60,
+    "refresh_minutes": 30
+  },
+  "min_interval_per_chat_sec": 30,
+  "max_per_hour_per_chat": 20,
+  "pool_enabled": true,
+  "staff_enabled": true
+}
