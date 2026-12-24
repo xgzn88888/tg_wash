@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# =============================================================================
+#  tg_wash — Web 总控制台与 HTTP/WebSocket API
+#  License: MIT (see LICENSE)
+#
+#  入口：python server.py  ->  http://127.0.0.1:8080
+#  路由：
+#    GET  /                 控制台页面（web/index.html）
+#    POST /api/start|stop   启动/停止引擎
+#    GET  /api/status       运行状态、任务状态、统计、日志
+#    GET/POST /api/config   读取/保存配置（config.json + accounts.json）
+#    POST /api/login/send_code|submit   Telegram 首次登录（发码/提交验证码或2FA密码）
+#    POST /api/task/toggle  启用/停用单个任务
+#    POST /api/accounts     保存账号
+#    POST /api/tasks        保存任务
+#    POST /api/pools        保存话术池
+#    POST /api/style/learn  从指定群聊学习说话风格（只学语感，不存原句）
+#    GET  /api/style        查看已学风格画像
+#    GET  /api/login/status/{acc_id}  查询账号会话是否已登录
+#    GET  /api/stats        统计
+#    WS   /ws              实时日志/事件推送（可选 ?token=）
+# =============================================================================
+import asyncio
+import json
+import os
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from engine import WashEngine, load_json, save_json, EVENT_SUBS
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+app = FastAPI(title="TG 群聊总控制台")
+
+cfg = load_json(os.path.join(BASE, "config.json"), {})
+accounts_cfg = load_json(os.path.join(BASE, "accounts.json"), {"accounts": []})
+engine = WashEngine(cfg, accounts_cfg)
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index():
+    with open(os.path.join(BASE, "web", "index.html"), "r", encoding="utf-8") as f:
+        return f.read()
+
+
+@app.post("/api/start")
+async def api_start():
+    await engine.start()
+    return {"ok": True}
+
+
+@app.post("/api/stop")
+async def api_stop():
+    await engine.stop()
+    return {"ok": True}
+
+
+@app.get("/api/status")
+async def api_status():
+    return JSONResponse(engine.status())
+
+
+@app.get("/api/config")
+async def api_config():
+    return JSONResponse({"config": engine.cfg, "accounts": engine.accounts_cfg, "pools": engine.pools})
+
+
+@app.post("/api/config")
+async def api_config_save(payload: dict):
+    global cfg, accounts_cfg
+    cfg = payload.get("config", engine.cfg)
+    accounts_cfg = payload.get("accounts", engine.accounts_cfg)
+    await save_json(os.path.join(BASE, "config.json"), cfg)
+    await save_json(os.path.join(BASE, "accounts.json"), accounts_cfg)
+    engine.cfg = cfg
+    engine.accounts_cfg = accounts_cfg
+    await engine.reload_config()
+    return {"ok": True, "reloaded": True}
+
+
+@app.post("/api/login/send_code")
+async def api_login_send(payload: dict):
+    hash_, err = await engine.login_send_code(payload.get("acc_id"))
+    return {"ok": err is None, "msg": err or "", "hash": hash_}
+
+
+@app.get("/api/login/status/{acc_id}")
+async def api_login_status(acc_id: str):
+    return JSONResponse(await engine.login_status(acc_id))
+
+
+@app.post("/api/login/submit")
+async def api_login_submit(payload: dict):
+    ok, msg = await engine.login_submit(payload.get("acc_id"), payload.get("code"), payload.get("password"))
+    return {"ok": ok, "msg": msg}
+
+
+@app.post("/api/task/toggle")
+async def api_task_toggle(payload: dict):
+    tid = payload.get("id")
+    enabled = bool(payload.get("enabled"))
+    for t in engine.cfg.get("tasks", []):
+        if t.get("id") == tid:
+            t["enabled"] = enabled
+    await save_json(os.path.join(BASE, "config.json"), engine.cfg)
+    await engine.reload_config()
+    return {"ok": True, "enabled": enabled}
+
+
+@app.post("/api/accounts")
+async def api_accounts_save(payload: dict):
+    global accounts_cfg
+    accounts_cfg = payload.get("accounts", engine.accounts_cfg)
+    await save_json(os.path.join(BASE, "accounts.json"), accounts_cfg)
+    engine.accounts_cfg = accounts_cfg
+    await engine.reload_config()
+    return {"ok": True}
+
+
+@app.post("/api/tasks")
+async def api_tasks_save(payload: dict):
+    global cfg
+    cfg = payload.get("config", engine.cfg)
+    await save_json(os.path.join(BASE, "config.json"), cfg)
+    engine.cfg = cfg
+    await engine.reload_config()
+    return {"ok": True}
+
+
+@app.post("/api/pools")
+async def api_pools_save(payload: dict):
+    engine.pools = payload.get("pools", engine.pools)
+    pf = engine.cfg.get("pool_file", "pools.json")
+    if not os.path.isabs(pf):
+        pf = os.path.join(BASE, pf)
+    await save_json(pf, engine.pools)
+    return {"ok": True, "pools": engine.pools}
+
+
+@app.post("/api/style/learn")
+async def api_style_learn(payload: dict):
+    chats = payload.get("chats")
+    limit = int(payload.get("limit", 100))
+    sample = int(payload.get("sample", 60))
+    out = await engine.learn_styles(chats=chats, limit=limit, sample=sample)
+    return {"ok": True, "style": out}
+
+
+@app.get("/api/style")
+async def api_style_get():
+    return JSONResponse({"style": {k: v.to_dict() for k, v in engine.style_learners.items()}})
+
+
+@app.get("/api/stats")
+async def api_stats():
+    return JSONResponse(engine.stats)
+
+
+@app.websocket("/ws")
+async def ws(websocket: WebSocket, token: str = ""):
+    want = str((engine.cfg.get("ws_token") or "")).strip()
+    if want and token != want:
+        await websocket.close(code=4401)
+        return
+    await websocket.accept()
+    q = asyncio.Queue(maxsize=500)
+    EVENT_SUBS.append(q)
+    try:
+        while True:
+            item = await q.get()
+            await websocket.send_text(json.dumps(item, ensure_ascii=False))
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        if q in EVENT_SUBS:
+            EVENT_SUBS.remove(q)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8080)

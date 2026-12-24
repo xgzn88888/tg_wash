@@ -1,0 +1,27 @@
+{
+  "_comment": "账号配置示例：复制为 accounts.json 后，把 YOUR_API_ID / YOUR_API_HASH / YOUR_PHONE 替换为真实值（my.telegram.org 获取）；api_id/api_hash 可留空（使用内置默认凭据），扫码登录的账号 phone 也可留空；session_name 首次登录后生成 .session 文件",
+  "accounts": [
+    {
+      "id": "acc1",
+      "api_id": "YOUR_API_ID",
+      "api_hash": "YOUR_API_HASH",
+      "session_name": "session_acc1",
+      "phone": "YOUR_PHONE",
+      "enabled": true,
+      "persona": "老群友，说话随意，爱接话",
+      "proxy": null,
+      "role": "normal"
+    },
+    {
+      "id": "acc2",
+      "api_id": "YOUR_API_ID",
+      "api_hash": "YOUR_API_HASH",
+      "session_name": "session_acc2",
+      "phone": "YOUR_PHONE",
+      "enabled": true,
+      "persona": "热心新人，爱提问和分享",
+      "proxy": null,
+      "role": "normal"
+    }
+  ]
+}

@@ -1,29 +1,27 @@
-# Python and local tools
+# Python
 .venv/
-venv/
 __pycache__/
-*.py[cod]
-.coverage
-.pytest_cache/
-.DS_Store
-.idea/
-.vscode/
+*.pyc
 
-# Never commit private data, exports or runtime state
+# Telegram 会话（含登录态，切勿提交）
+*.session
+*.session-journal
+*.session-shm
+*.session-wal
+
+# 运行时生成
+logs/
+backups/
+state.json
+style_profile.json
+*.tmp
+
+# 本地真实配置（保留 *.example.json 作为模板）
+config.json
+accounts.json
 .env
 .env.*
-*.session*
-*.json
-*.jsonl
-*.csv
-*.sqlite*
-*.db*
-*.log
-logs/
-*.tmp
-*.bak
-*.pem
-*.key
-*.zip
-*.tar*
-legacy/
+!.env.example
+
+# 反向代理共享令牌（仅本机）
+.proxy.env

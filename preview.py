@@ -1,5 +1,6 @@
 """本机只读预览。只按目录项计数，不加载账号、引擎或消息内容。"""
 
+import hmac
 import os
 import re
 import stat
@@ -12,13 +13,24 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 BASE = Path(__file__).resolve().parent
 GROUPS = ('settings', 'sessions', 'history', 'logs', 'pool', 'examples')
 LOCAL_HOST = re.compile(rb'(localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?')
+ANY_HOST = re.compile(rb'([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::([0-9]{1,5}))?')
+
+# 反向代理模式：仅当设置了共享令牌时启用，且请求必须来自回环地址并带该令牌。
+PROXY_TOKEN = os.environ.get('TG_WASH_PROXY_TOKEN', '').strip()
+PUBLIC_HOST = os.environ.get('TG_WASH_PUBLIC_HOST', '').strip().lower().encode()
+ALLOWED_HOSTS = {b'localhost', b'127.0.0.1', b'[::1]'}
+if PUBLIC_HOST:
+    ALLOWED_HOSTS.add(PUBLIC_HOST)
 
 
-def _authority(value, scheme):
-    match = LOCAL_HOST.fullmatch(value.lower())
+def _authority(value, scheme, allowed=None):
+    pattern = ANY_HOST if allowed is not None else LOCAL_HOST
+    match = pattern.fullmatch(value.lower())
     if not match:
         return None
     host, port = match.groups()
+    if allowed is not None and host not in allowed:
+        return None
     port = int(port) if port else (443 if scheme == b'https' else 80)
     if 1 <= port <= 65535:
         return host, port
@@ -37,23 +49,51 @@ def _local_request(scope):
         return False
 
     headers = {}
+    token = None
+    forwarded = False
     for key, value in scope.get('headers', ()):
         key = key.lower()
+        if key == b'x-tg-proxy':
+            if token is not None:
+                return False
+            token = value
+            continue
+        if key == b'x-forwarded-proto':
+            if key in headers:
+                return False
+            headers[key] = value
+            continue
         if key in (b'forwarded', b'x-real-ip') or key.startswith(b'x-forwarded-'):
-            return False
+            forwarded = True
+            continue
         if key in (b'host', b'origin', b'sec-fetch-site'):
             if key in headers:
                 return False
             headers[key] = value
+
+    proxied = bool(PROXY_TOKEN) and token is not None and hmac.compare_digest(
+        token, PROXY_TOKEN.encode()
+    )
+    if proxied:
+        proto = headers.pop(b'x-forwarded-proto', b'').lower()
+        if proto not in (b'http', b'https'):
+            return False
+        scheme = proto
+        allowed = ALLOWED_HOSTS
+    else:
+        if token is not None or forwarded or b'x-forwarded-proto' in headers:
+            return False
+        allowed = None
+
     if headers.get(b'sec-fetch-site', b'none').lower() not in (b'none', b'same-origin'):
         return False
-    host = _authority(headers.get(b'host', b''), scheme)
+    host = _authority(headers.get(b'host', b''), scheme, allowed)
     if host is None:
         return False
     if b'origin' not in headers:
         return True
     origin_scheme, _, authority = headers[b'origin'].partition(b'://')
-    return origin_scheme.lower() == scheme and _authority(authority, scheme) == host
+    return origin_scheme.lower() == scheme and _authority(authority, scheme, allowed) == host
 
 
 class LocalOnly:
@@ -113,10 +153,7 @@ def _log_count(root_fd):
     try:
         with _directory('logs', root_fd) as fd, os.scandir(fd) as entries:
             for entry in entries:
-                try:
-                    if not entry.is_file(follow_symlinks=False):
-                        return None
-                except OSError:
+                if not entry.is_file(follow_symlinks=False):
                     return None
                 count += 1
     except FileNotFoundError:
@@ -143,10 +180,7 @@ def inventory(root):
                             counts[key] = None
                     except OSError:
                         counts[key] = None
-            try:
-                counts['logs'] = _log_count(root_fd)
-            except OSError:
-                counts['logs'] = None
+            counts['logs'] = _log_count(root_fd)
     except OSError:
         return dict.fromkeys(GROUPS, None)
     return counts
@@ -171,7 +205,7 @@ def overview():
         raise HTTPException(status_code=404) from None
     return HTMLResponse(html, headers={
         'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                                   "connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                                   "connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     })
 
 

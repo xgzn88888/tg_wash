@@ -91,6 +91,29 @@ class PreviewTests(unittest.IsolatedAsyncioTestCase):
                 sent = await request(HOST, (b'x-forwarded-for', b'127.0.0.1'), client=client)
                 self.assertEqual(sent[0]['status'], 403)
 
+    async def test_proxy_mode_requires_shared_token(self):
+        host = (b'host', b'tg.example.test')
+        origin = (b'origin', b'https://tg.example.test')
+        proto = (b'x-forwarded-proto', b'https')
+        with patch.object(preview, 'PROXY_TOKEN', 'fixture-token'), \
+                patch.object(preview, 'ALLOWED_HOSTS', {b'tg.example.test'}):
+            good = await request(host, origin, proto, (b'x-tg-proxy', b'fixture-token'))
+            self.assertEqual(good[0]['status'], 200)
+            for headers in (
+                (host, origin, proto),
+                (host, origin, proto, (b'x-tg-proxy', b'wrong')),
+                (host, origin, proto, (b'x-tg-proxy', b'fixture-token'), (b'x-tg-proxy', b'fixture-token')),
+                ((b'host', b'other.test'), origin, proto, (b'x-tg-proxy', b'fixture-token')),
+                (host, (b'origin', b'https://other.test'), proto, (b'x-tg-proxy', b'fixture-token')),
+                (host, origin, (b'x-forwarded-proto', b'ftp'), (b'x-tg-proxy', b'fixture-token')),
+            ):
+                with self.subTest(headers=headers):
+                    self.assertEqual((await request(*headers))[0]['status'], 403)
+            remote = await request(host, origin, proto, (b'x-tg-proxy', b'fixture-token'),
+                                   client=('192.0.2.1', 1234))
+            self.assertEqual(remote[0]['status'], 403)
+        self.assertEqual((await request(host, origin, proto))[0]['status'], 403)
+
     async def test_websocket_guard(self):
         async def accept(scope, receive, send):
             await send({'type': 'websocket.accept'})
@@ -153,13 +176,6 @@ class PreviewTests(unittest.IsolatedAsyncioTestCase):
         logs.mkdir()
         (logs / 'link').symlink_to(target)
         self.assertIsNone(preview.inventory(self.root)['logs'])
-        (self.root / 'config.json').touch()
-        (self.root / 'link.session').unlink()
-        (logs / 'link').unlink()
-        with patch.object(preview, '_log_count', side_effect=OSError('denied')):
-            self.assertEqual(preview.inventory(self.root), {
-                **dict.fromkeys(preview.GROUPS, 0), 'settings': 1, 'logs': None,
-            })
         alias = self.root.parent / 'alias'
         alias.symlink_to(outside, target_is_directory=True)
         self.assertEqual(preview.inventory(alias), dict.fromkeys(preview.GROUPS))

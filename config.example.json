@@ -1,0 +1,134 @@
+{
+  "_comment": "配置示例：复制为 config.json 后，把 YOUR_API_KEY 替换为真实值；保留占位时 AI 自动降级只走话术池。字段详解见 docs/CONFIG.md",
+  "min_interval_sec": 20,
+  "max_interval_sec": 90,
+  "typing_simulate": true,
+  "typing_cps": 4.5,
+  "max_per_hour": 40,
+  "quiet_hours": [
+    1,
+    7
+  ],
+  "pool_enabled": true,
+  "staff_enabled": true,
+  "pool_file": "pools.json",
+  "state_file": "state.json",
+  "banned_words": [
+    "AI",
+    "机器人",
+    "自动回复",
+    "人工智能",
+    "语言模型",
+    "助手",
+    "作为AI",
+    "我是AI",
+    "模型生成",
+    "ChatGPT",
+    "GPT"
+  ],
+  "ai": {
+    "enabled": true,
+    "base_url": "https://api.openai.com/v1",
+    "api_key": "YOUR_API_KEY",
+    "model": "gpt-4o-mini",
+    "temperature": 0.9,
+    "max_tokens": 60,
+    "pool_first": true,
+    "ai_ratio": 0.4,
+    "context_messages": 8,
+    "timeout_sec": 20,
+    "persona": "普通群友，口语化，简短自然，不暴露机器人身份",
+    "persist_pool": true,
+    "extra_banned_words": [
+      "作为AI",
+      "我是机器人",
+      "我是人工智能",
+      "自动回复",
+      "AI生成",
+      "模型回复"
+    ],
+    "style_examples": []
+  },
+  "hype": {
+    "chain_min": 2,
+    "chain_max": 4,
+    "min_accounts": 2
+  },
+  "tasks": [
+    {
+      "id": "task1",
+      "chat": "@example_group",
+      "mode": "wash",
+      "accounts": [
+        "acc1",
+        "acc2"
+      ],
+      "types": [
+        "greet",
+        "agree",
+        "light",
+        "question"
+      ],
+      "weight": 3,
+      "enabled": true
+    },
+    {
+      "id": "task2",
+      "chat": -1001234567890,
+      "mode": "hype",
+      "accounts": [
+        "acc1",
+        "acc2"
+      ],
+      "types": [
+        "agree",
+        "share",
+        "followup",
+        "light"
+      ],
+      "weight": 2,
+      "enabled": true
+    }
+  ],
+  "activity_curve": [
+    {
+      "start": 0,
+      "end": 7,
+      "weight": 0.2
+    },
+    {
+      "start": 7,
+      "end": 9,
+      "weight": 0.5
+    },
+    {
+      "start": 9,
+      "end": 12,
+      "weight": 1.0
+    },
+    {
+      "start": 12,
+      "end": 14,
+      "weight": 0.8
+    },
+    {
+      "start": 14,
+      "end": 18,
+      "weight": 1.0
+    },
+    {
+      "start": 20,
+      "end": 23,
+      "weight": 0.6
+    }
+  ],
+  "style_learning": {
+    "enabled": true,
+    "chats": [
+      "@example_group"
+    ],
+    "limit": 100,
+    "sample": 60,
+    "refresh_minutes": 30
+  }
+}
